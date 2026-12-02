@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>원의 성질 퀴즈 달리기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: #f4f6f5; color: #1f2d2b; min-height: 100vh;
+    display: flex; justify-content: center; padding: 24px 16px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  h1 { font-size: 26px; text-align: center; margin-bottom: 6px; }
+  .sub { text-align: center; color: #5b6b68; margin-bottom: 24px; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px;
+  }
+  .hidden { display: none; }
+  label { display: block; font-weight: 600; margin-bottom: 8px; }
+  input {
+    width: 100%; padding: 14px; font-size: 17px; border: 2px solid #d5dedc;
+    border-radius: 10px; margin-bottom: 16px;
+  }
+  input:focus { outline: none; border-color: #3f6b66; }
+  button {
+    width: 100%; padding: 16px; font-size: 18px; font-weight: 700; border: none;
+    border-radius: 12px; cursor: pointer; background: #3f6b66; color: #fff;
+  }
+  button:hover { background: #335753; }
+  .btn-light { background: #e8eeec; color: #1f2d2b; margin-top: 10px; }
+  .btn-light:hover { background: #dbe4e1; }
+
+  /* 달리기 트랙 */
+  .track {
+    position: relative; height: 64px; background: #e3ebe9; border-radius: 32px;
+    margin-bottom: 8px; overflow: hidden;
+  }
+  .track::after {
+    content: "🏁"; position: absolute; right: 12px; top: 50%;
+    transform: translateY(-50%); font-size: 28px;
+  }
+  .runner {
+    position: absolute; top: 50%; left: 8px; transform: translateY(-50%) scaleX(-1);
+    font-size: 40px; transition: left 0.6s ease;
+  }
+  .progress-text { text-align: right; color: #5b6b68; font-size: 14px; margin-bottom: 16px; }
+
+  /* 문제 */
+  .q-num { color: #e07b39; font-weight: 700; margin-bottom: 8px; }
+  .q-text { font-size: 20px; font-weight: 700; line-height: 1.5; margin-bottom: 20px; }
+  .choices { display: grid; gap: 12px; }
+  .choice { background: #fff; color: #1f2d2b; border: 2px solid #d5dedc; font-size: 19px; line-height: 1.4; }
+  .choice:hover { background: #f1f5f4; }
+  .choice.correct { background: #e3f4e8; border-color: #3a9b5c; }
+  .choice.wrong { background: #fbe6e2; border-color: #d65a45; }
+  .feedback { margin-top: 16px; padding: 14px; border-radius: 10px; line-height: 1.6; }
+  .feedback.ok { background: #e3f4e8; }
+  .feedback.no { background: #fbe6e2; }
+
+  /* 결과 */
+  .score { font-size: 48px; font-weight: 800; text-align: center; color: #3f6b66; }
+  .result-msg { text-align: center; margin: 8px 0 20px; color: #5b6b68; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #e3ebe9; text-align: left; }
+  th { color: #5b6b68; font-weight: 600; }
+  .ox-o { color: #3a9b5c; font-weight: 700; }
+  .ox-x { color: #d65a45; font-weight: 700; }
+
+  /* 저장 상태 */
+  .save-status { margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; line-height: 1.5; font-size: 15px; text-align: center; }
+  .save-status.saving { background: #eef2f1; color: #5b6b68; }
+  .save-status.ok { background: #e3f4e8; color: #1f6b3a; }
+  .save-status.fail { background: #fbe6e2; color: #a23a28; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏃 원의 성질 퀴즈 달리기</h1>
+  <p class="sub">중3 6단원 원의 성질 · 맞히면 앞으로! 결승선까지 달려 보세요</p>
+
+  <!-- 시작 화면 -->
+  <div id="start-screen" class="card">
+    <label for="nickname">번호 또는 닉네임 (실명은 쓰지 마세요)</label>
+    <input id="nickname" placeholder="예: 3번, 국어쌤" maxlength="12">
+    <button id="start-btn">출발! 🏁</button>
+  </div>
+
+  <!-- 게임 화면 -->
+  <div id="game-screen" class="hidden">
+    <div class="track"><div class="runner" id="runner">🏃</div></div>
+    <p class="progress-text" id="progress-text"></p>
+    <div class="card">
+      <p class="q-num" id="q-num"></p>
+      <p class="q-text" id="q-text"></p>
+      <div class="choices" id="choices"></div>
+      <div id="feedback" class="feedback hidden"></div>
+      <button id="next-btn" class="hidden" style="margin-top:16px">다음 문제 →</button>
+    </div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div id="result-screen" class="hidden">
+    <div class="card">
+      <p class="score" id="score"></p>
+      <p class="result-msg" id="result-msg"></p>
+      <p class="save-status hidden" id="save-status"></p>
+      <button id="save-retry-btn" class="btn-light hidden" style="margin:-6px 0 16px">다시 저장하기</button>
+      <table>
+        <thead><tr><th>문항</th><th>정답</th><th>결과</th></tr></thead>
+        <tbody id="result-table"></tbody>
+      </table>
+      <button id="retry-btn" style="margin-top:20px">다시 달리기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Supabase 라이브러리 (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ============================================================
+// 🔌 Supabase 연결 정보 (공개용 키라서 웹페이지에 넣어도 괜찮아요.
+//    누가 무엇을 할 수 있는지는 schema.sql의 RLS 정책이 지켜 줘요.)
+// ============================================================
+const SUPABASE_URL = "https://cwnoyisvudjgkzezqhrc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_5t-2Z7EfKrnAHOH7GxyFOQ_XWbHtIEq";
+
+// ============================================================
+// ✏️ 여기만 바꾸면 내 교과 퀴즈가 됩니다!
+//   q        : 문제 (빈칸은 ___ 로 표시)
+//   choices  : 보기 (몇 개든 가능)
+//   answer   : 정답 (choices 안의 글자와 똑같이)
+//   standard : 성취기준 (내 교과의 성취기준 코드로 바꾸세요)
+//   tip      : 해설
+// ============================================================
+const QUESTIONS = [
+  // ── 6.1 원과 현 ──────────────────────────────
+  { id: 1,  q: "반지름의 길이가 5 cm인 원 O의 중심에서 현 AB까지의 거리가 3 cm일 때, 현 AB의 길이는?",
+    choices: ["8 cm", "4 cm", "6 cm", "10 cm"], answer: "8 cm",
+    standard: "[수학] 원과 현", tip: "중심에서 현에 내린 수선은 현을 이등분해요. AM = √(5² − 3²) = 4 cm이니까 AB = 2 × 4 = 8 cm!" },
+  { id: 2,  q: "원 O에서 길이가 24 cm인 현 AB가 중심으로부터 5 cm 떨어져 있을 때, 원 O의 반지름의 길이는?",
+    choices: ["13 cm", "12 cm", "15 cm", "17 cm"], answer: "13 cm",
+    standard: "[수학] 원과 현", tip: "현의 절반은 12 cm예요. 반지름 = √(12² + 5²) = √169 = 13 cm." },
+  { id: 3,  q: "원 모양 접시의 일부가 깨졌어요. 원래 접시의 중심을 찾는 방법으로 알맞은 것은?",
+    choices: ["두 현의 수직이등분선이 만나는 점", "두 현이 만나는 점", "두 현의 중점을 이은 선분의 중점"], answer: "두 현의 수직이등분선이 만나는 점",
+    standard: "[수학] 원과 현", tip: "현의 수직이등분선은 항상 원의 중심을 지나요. 그래서 두 수직이등분선이 만나는 점이 중심이에요." },
+  { id: 4,  q: "원 O가 △ABC의 외접원이고, 중심 O에서 세 변까지의 거리가 모두 같을 때, ∠BAC의 크기는?",
+    choices: ["60°", "45°", "90°", "30°"], answer: "60°",
+    standard: "[수학] 원과 현", tip: "중심으로부터 같은 거리에 있는 현의 길이는 같아요. 세 변이 모두 같으니 정삼각형 → 60°!" },
+  { id: 5,  q: "원 O에서 두 현 AB, AC가 중심으로부터 같은 거리에 있고 ∠BAC = 40°일 때, ∠ABC의 크기는?",
+    choices: ["70°", "40°", "80°", "50°"], answer: "70°",
+    standard: "[수학] 원과 현", tip: "AB = AC인 이등변삼각형이에요. ∠ABC = (180° − 40°) ÷ 2 = 70°." },
+
+  // ── 6.2 원과 접선 ────────────────────────────
+  { id: 6,  q: "반지름의 길이가 5 cm인 원 O 밖의 점 P에서 원에 접선을 그었고, 접점이 A예요. OP = 13 cm일 때, 접선의 길이 PA는?",
+    choices: ["12 cm", "8 cm", "13 cm", "18 cm"], answer: "12 cm",
+    standard: "[수학] 원과 접선", tip: "접선은 접점을 지나는 반지름과 수직이에요. PA = √(13² − 5²) = √144 = 12 cm." },
+  { id: 7,  q: "점 P에서 원 O에 그은 두 접선의 접점이 A, B이고 ∠PAB = 55°일 때, ∠APB의 크기는?",
+    choices: ["70°", "55°", "110°", "35°"], answer: "70°",
+    standard: "[수학] 원과 접선", tip: "두 접선의 길이는 같아서 PA = PB예요. ∠APB = 180° − 2 × 55° = 70°." },
+  { id: 8,  q: "점 P에서 원 O에 그은 두 접선의 접점이 A, B이고 ∠APB = 50°일 때, ∠AOB의 크기는?",
+    choices: ["130°", "50°", "100°", "140°"], answer: "130°",
+    standard: "[수학] 원과 접선", tip: "∠PAO = ∠PBO = 90°예요. 사각형 PAOB에서 ∠AOB = 360° − (90° + 90° + 50°) = 130°." },
+  { id: 9,  q: "△ABC가 원 O에 외접하고, 변 AB, BC, CA 위의 접점이 각각 P, Q, R예요. AB = 9 cm, BC = 11 cm, CA = 8 cm일 때, AP의 길이는?",
+    choices: ["3 cm", "4 cm", "5 cm", "2 cm"], answer: "3 cm",
+    standard: "[수학] 원과 접선", tip: "AP = AR = x라 하면 BQ = 9 − x, CQ = 8 − x예요. (9 − x) + (8 − x) = 11이니까 x = 3 cm." },
+  { id: 10, q: "사각형 ABCD가 원 O에 외접하고 AB = 8 cm, BC = 10 cm, CD = 12 cm일 때, AD의 길이는?",
+    choices: ["10 cm", "14 cm", "6 cm", "12 cm"], answer: "10 cm",
+    standard: "[수학] 원과 접선", tip: "원에 외접하는 사각형은 AB + CD = AD + BC예요. 8 + 12 = AD + 10이니까 AD = 10 cm." },
+
+  // ── 6.3 원주각 ──────────────────────────────
+  { id: 11, q: "원 O에서 호 AB에 대한 중심각 ∠AOB가 140°일 때, 호 AB에 대한 원주각 ∠APB의 크기는?",
+    choices: ["70°", "140°", "280°", "40°"], answer: "70°",
+    standard: "[수학] 원주각", tip: "원주각의 크기는 중심각의 크기의 1/2이에요. 140° ÷ 2 = 70°." },
+  { id: 12, q: "한 원에서 원주각의 크기는 무엇의 길이에 정비례할까요?",
+    choices: ["호", "현", "반지름"], answer: "호",
+    standard: "[수학] 원주각", tip: "원주각은 '호'의 길이에 정비례해요. 현의 길이에는 정비례하지 않으니 조심!" },
+  { id: 13, q: "선분 AB가 원 O의 지름이고 점 C가 원 위에 있어요. ∠ABC = 35°일 때, ∠BAC의 크기는?",
+    choices: ["55°", "35°", "45°", "65°"], answer: "55°",
+    standard: "[수학] 원주각", tip: "반원에 대한 원주각은 90°라서 ∠ACB = 90°예요. ∠BAC = 180° − (90° + 35°) = 55°." },
+  { id: 14, q: "한 원에서 원주각이 20°인 호의 길이가 4 cm일 때, 원주각이 30°인 호의 길이는?",
+    choices: ["6 cm", "4 cm", "8 cm", "3 cm"], answer: "6 cm",
+    standard: "[수학] 원주각", tip: "호의 길이는 원주각의 크기에 정비례해요. 20° : 30° = 4 : x → x = 6 cm." },
+  { id: 15, q: "원 위의 세 점 A, B, C에 대하여 호 AB : 호 BC : 호 CA = 3 : 4 : 5일 때, ∠BAC의 크기는?",
+    choices: ["60°", "45°", "75°", "90°"], answer: "60°",
+    standard: "[수학] 원주각", tip: "∠BAC는 호 BC에 대한 원주각이에요. 180° × 4/12 = 60°." },
+
+  // ── 6.4 원주각의 활용 ────────────────────────
+  { id: 16, q: "직선 AT가 점 A에서 원 O에 접하고 ∠BAT = 65°예요. 점 C가 ∠BAT의 내부에 있지 않은 호 위에 있을 때, ∠BCA의 크기는?",
+    choices: ["65°", "115°", "130°", "25°"], answer: "65°",
+    standard: "[수학] 원주각의 활용", tip: "접선과 현이 이루는 각은 그 각의 내부에 있는 호에 대한 원주각과 같아요. ∠BCA = ∠BAT = 65°." },
+  { id: 17, q: "직선 AT가 점 A에서 원 O에 접하고 ∠BAT = 70°일 때, ∠BAT의 내부에 있는 호 AB에 대한 중심각 ∠AOB의 크기는?",
+    choices: ["140°", "70°", "110°", "35°"], answer: "140°",
+    standard: "[수학] 원주각의 활용", tip: "∠BAT는 호 AB에 대한 원주각과 크기가 같고, 중심각은 원주각의 2배예요. 70° × 2 = 140°." },
+  { id: 18, q: "원에 내접하는 사각형 ABCD에서 ∠C = 110°일 때, ∠A의 크기는?",
+    choices: ["70°", "110°", "90°", "55°"], answer: "70°",
+    standard: "[수학] 원주각의 활용", tip: "원에 내접하는 사각형에서 마주 보는 두 내각의 합은 180°예요. 180° − 110° = 70°." },
+  { id: 19, q: "원에 내접하는 사각형 ABCD에서 ∠A = 100°일 때, ∠C의 외각의 크기는?",
+    choices: ["100°", "80°", "50°", "90°"], answer: "100°",
+    standard: "[수학] 원주각의 활용", tip: "∠C = 180° − 100° = 80°이고, 그 외각은 180° − 80° = 100°예요. 외각은 마주 보는 내각(∠A)과 같아요!" },
+  { id: 20, q: "두 점 C, D가 직선 AB에 대하여 같은 쪽에 있어요. 네 점 A, B, C, D가 한 원 위에 있는 경우는?",
+    choices: ["∠ACB = 40°, ∠ADB = 40°", "∠ACB = 40°, ∠ADB = 50°", "∠ACB = 40°, ∠ADB = 140°"], answer: "∠ACB = 40°, ∠ADB = 40°",
+    standard: "[수학] 원주각의 활용", tip: "C, D가 AB에 대해 같은 쪽에 있을 때 ∠ACB = ∠ADB이면 네 점은 한 원 위에 있어요." },
+];
+
+// ------------------------------------------------------------
+// 아래부터는 게임 동작 코드예요. (바꾸지 않아도 됩니다)
+// ------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+let nickname = "";
+let current = 0;
+let records = [];      // 이번 판 기록: { question_id, correct, time_ms }
+let questionStart = 0;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function show(screen) {
+  ["start-screen", "game-screen", "result-screen"].forEach(s =>
+    $(s).classList.toggle("hidden", s !== screen));
+}
+
+function moveRunner() {
+  const correctCount = records.filter(r => r.correct).length;
+  const percent = correctCount / QUESTIONS.length;
+  // 트랙 왼쪽 끝(8px)에서 결승선 앞(약 85%)까지 이동
+  $("runner").style.left = `calc(8px + ${percent * 85}%)`;
+  $("progress-text").textContent = `맞힌 문제 ${correctCount} / ${QUESTIONS.length}`;
+}
+
+function showQuestion() {
+  const item = QUESTIONS[current];
+  $("q-num").textContent = `${current + 1}번 문제`;
+  $("q-text").textContent = item.q;
+  $("feedback").classList.add("hidden");
+  $("next-btn").classList.add("hidden");
+  const box = $("choices");
+  box.innerHTML = "";
+  shuffle(item.choices).forEach(choice => {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.textContent = choice;
+    btn.onclick = () => answer(choice, btn);
+    box.appendChild(btn);
+  });
+  questionStart = Date.now();
+}
+
+function answer(choice, btn) {
+  const item = QUESTIONS[current];
+  const correct = choice === item.answer;
+  records.push({ question_id: item.id, standard: item.standard, correct, time_ms: Date.now() - questionStart });
+
+  document.querySelectorAll(".choice").forEach(b => {
+    b.disabled = true;
+    if (b.textContent === item.answer) b.classList.add("correct");
+  });
+  if (!correct) btn.classList.add("wrong");
+
+  const fb = $("feedback");
+  fb.className = "feedback " + (correct ? "ok" : "no");
+  fb.innerHTML = (correct ? "⭕ 정답! 앞으로 달려요!<br>" : `❌ 아쉬워요! 정답: <b>${item.answer}</b><br>`) + item.tip;
+  moveRunner();
+
+  $("next-btn").textContent = current === QUESTIONS.length - 1 ? "결과 보기 🏁" : "다음 문제 →";
+  $("next-btn").classList.remove("hidden");
+}
+
+function next() {
+  current++;
+  if (current < QUESTIONS.length) showQuestion();
+  else finish();
+}
+
+// 결과 저장: Supabase의 quiz_results 표에 저장하고, 교사 현황판에 나타나요.
+let db = null;
+try {
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+} catch (e) {
+  console.error("Supabase 연결 준비 실패", e);
+}
+let pendingRows = [];   // 저장에 실패했을 때 다시 보낼 기록
+
+function setSaveStatus(type, text) {
+  const el = $("save-status");
+  el.className = "save-status " + type;
+  el.textContent = text;
+  $("save-retry-btn").classList.toggle("hidden", type !== "fail");
+}
+
+async function saveResults(rows) {
+  pendingRows = rows;
+  if (!db) {
+    setSaveStatus("fail", "❌ 저장 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 페이지를 새로 고침해 주세요.");
+    return;
+  }
+  setSaveStatus("saving", "⏳ 결과를 저장하는 중이에요...");
+  try {
+    // .select()를 붙이지 않아요: 학생(anon)은 저장만 할 수 있고 조회는 못 하거든요.
+    const { error } = await db.from("quiz_results").insert(rows);
+    if (error) throw error;
+    pendingRows = [];
+    setSaveStatus("ok", `✅ 결과 ${rows.length}개가 선생님 현황판에 저장됐어요!`);
+  } catch (e) {
+    console.error("저장 실패", e);
+    setSaveStatus("fail", "❌ 결과를 저장하지 못했어요. '다시 저장하기'를 눌러 보고, 계속 안 되면 선생님께 알려 주세요.");
+  }
+}
+
+function finish() {
+  const rows = records.map(r => ({
+    nickname,
+    question_id: r.question_id,
+    standard: r.standard || null,
+    correct: r.correct,
+    time_ms: Math.max(0, Math.round(r.time_ms)),
+  }));
+
+  const correctCount = records.filter(r => r.correct).length;
+  $("score").textContent = `${correctCount} / ${QUESTIONS.length}`;
+  $("result-msg").textContent =
+    correctCount === QUESTIONS.length ? `🏆 ${nickname}님, 완벽한 결승선 통과!` :
+    correctCount >= QUESTIONS.length * 0.7 ? `👏 ${nickname}님, 잘 달렸어요!` :
+    `💪 ${nickname}님, 해설을 보고 한 번 더 달려 볼까요?`;
+
+  $("result-table").innerHTML = records.map((r, i) => {
+    const item = QUESTIONS.find(q => q.id === r.question_id);
+    return `<tr><td>${i + 1}</td><td>${item.answer}</td>
+      <td class="${r.correct ? "ox-o" : "ox-x"}">${r.correct ? "O" : "X"}</td></tr>`;
+  }).join("");
+  show("result-screen");
+  saveResults(rows);
+}
+
+function start() {
+  nickname = $("nickname").value.trim();
+  if (!nickname) { alert("번호나 닉네임을 입력해 주세요."); return; }
+  current = 0;
+  records = [];
+  moveRunner();
+  show("game-screen");
+  showQuestion();
+}
+
+$("start-btn").onclick = start;
+$("nickname").addEventListener("keydown", e => { if (e.key === "Enter") start(); });
+$("next-btn").onclick = next;
+$("retry-btn").onclick = () => show("start-screen");
+$("save-retry-btn").onclick = () => { if (pendingRows.length) saveResults(pendingRows); };
+</script>
+</body>
+</html>
