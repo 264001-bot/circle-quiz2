@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>원의 성질 퀴즈 달리기</title>
+<title>원의 성질 퀴즈 등산</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -64,6 +64,7 @@
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: translateY(0); }
   }
+  .start-msg { margin-top: 12px; color: #a23a28; text-align: center; min-height: 1.2em; line-height: 1.5; }
   .milestone { display: block; margin-top: 6px; font-weight: 700; color: #8a5a12; }
 
   /* 문제 */
@@ -96,14 +97,15 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>🏃 원의 성질 퀴즈 달리기</h1>
-  <p class="sub">중3 6단원 원의 성질 · 맞히면 앞으로! 결승선까지 달려 보세요</p>
+  <h1>⛰️ 원의 성질 퀴즈 등산</h1>
+  <p class="sub">중3 6단원 원의 성질 · 맞히면 한 칸 위로! 정상까지 올라가 보세요</p>
 
   <!-- 시작 화면 -->
   <div id="start-screen" class="card">
     <label for="nickname">번호 또는 닉네임 (실명은 쓰지 마세요)</label>
     <input id="nickname" placeholder="예: 3번, 국어쌤" maxlength="12">
-    <button id="start-btn">출발! 🏁</button>
+    <button id="start-btn" type="button">등산 시작! ⛰️</button>
+    <p id="start-msg" class="start-msg"></p>
   </div>
 
   <!-- 게임 화면 -->
@@ -124,7 +126,7 @@
         <polygon points="-10,262 120,140 240,262" fill="#b4cfc7"/>
         <polygon points="370,262 495,125 610,230 610,262" fill="#b4cfc7"/>
         <polygon points="40,262 300,30 560,262" fill="#6f9a8f"/>
-        <polygon points="300,30 340,30 560,262 480,262" fill="#5e887d" opacity="0.6"/>
+        <polygon points="300,30 560,262 410,262" fill="#5e887d" opacity="0.55"/>
         <polygon points="300,30 252,73 270,67 285,80 300,68 316,82 331,66 348,73" fill="#ffffff"/>
         <rect y="258" width="600" height="22" fill="#8fbf86"/>
         <polyline id="trail" fill="none" stroke="#f6ecd2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 9"/>
@@ -156,13 +158,12 @@
         <thead><tr><th>문항</th><th>정답</th><th>결과</th></tr></thead>
         <tbody id="result-table"></tbody>
       </table>
-      <button id="retry-btn" style="margin-top:20px">다시 달리기</button>
+      <button id="retry-btn" style="margin-top:20px">다시 오르기 ⛰️</button>
     </div>
   </div>
 </div>
 
 <!-- Supabase 라이브러리 (CDN) -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ============================================================
 // 🔌 Supabase 연결 정보 (공개용 키라서 웹페이지에 넣어도 괜찮아요.
@@ -272,18 +273,86 @@ function show(screen) {
     $(s).classList.toggle("hidden", s !== screen));
 }
 
-function moveRunner() {
+// ---------- 산 오르기 ----------
+const SUMMIT_M = 2000;                     // 정상 높이(m) — 재미용 숫자
+const CAMPS = { 0.25: "1캠프", 0.5: "2캠프", 0.75: "3캠프" };
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+// i번째 칸(0 = 산 아래, 문항 수 = 정상)의 위치: 지그재그 등산로
+function waypoint(i) {
+  const n = QUESTIONS.length;
+  const y = 248 - (i / n) * (248 - 46);
+  const halfWidth = (y - 30) * 260 / 232;          // 그 높이에서 산의 절반 폭
+  const x = 300 + Math.sin(i * Math.PI / 2.5) * halfWidth * 0.62;
+  return { x, y };
+}
+
+function buildMountain() {
+  const n = QUESTIONS.length;
+  const pts = [];
+  for (let i = 0; i <= n; i++) pts.push(waypoint(i));
+  $("trail").setAttribute("points", pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
+
+  const g = $("steps");
+  g.innerHTML = "";
+  for (let i = 1; i < n; i++) {
+    const p = pts[i];
+    const camp = CAMPS[i / n];
+    const dot = document.createElementNS(SVG_NS, "circle");
+    dot.setAttribute("cx", p.x); dot.setAttribute("cy", p.y);
+    dot.setAttribute("r", camp ? 7 : 4.5);
+    dot.setAttribute("class", "step-dot" + (camp ? " camp" : ""));
+    dot.setAttribute("data-step", i);
+    g.appendChild(dot);
+    if (camp) {
+      const label = document.createElementNS(SVG_NS, "text");
+      label.setAttribute("x", p.x + (p.x >= 300 ? 12 : -12));
+      label.setAttribute("y", p.y + 4);
+      label.setAttribute("text-anchor", p.x >= 300 ? "start" : "end");
+      label.setAttribute("class", "camp-label");
+      label.textContent = "⛺ " + camp;
+      g.appendChild(label);
+    }
+  }
+}
+
+function replay(el, cls) {            // 같은 애니메이션을 다시 실행
+  el.classList.remove(cls);
+  void el.getBoundingClientRect();
+  el.classList.add(cls);
+}
+
+function moveClimber(animate = true) {
+  const n = QUESTIONS.length;
   const correctCount = records.filter(r => r.correct).length;
-  const percent = correctCount / QUESTIONS.length;
-  // 트랙 왼쪽 끝(8px)에서 결승선 앞(약 85%)까지 이동
-  $("runner").style.left = `calc(8px + ${percent * 85}%)`;
-  $("progress-text").textContent = `맞힌 문제 ${correctCount} / ${QUESTIONS.length}`;
+  const p = waypoint(correctCount);
+  const climber = $("climber");
+  if (!animate) climber.classList.add("no-anim");
+  climber.style.transform = `translate(${p.x}px, ${p.y}px)`;
+  if (!animate) { void climber.getBoundingClientRect(); climber.classList.remove("no-anim"); }
+
+  document.querySelectorAll(".step-dot").forEach(d =>
+    d.classList.toggle("done", Number(d.getAttribute("data-step")) <= correctCount));
+
+  const height = Math.round(SUMMIT_M * correctCount / n);
+  $("progress-text").textContent =
+    `맞힌 문제 ${correctCount} / ${n} · 지금 고도 ${height.toLocaleString()}m / 정상 ${SUMMIT_M.toLocaleString()}m`;
+  return correctCount;
+}
+
+// 이번에 맞혀서 캠프나 정상에 도착했는지
+function milestoneText(correctCount) {
+  const n = QUESTIONS.length;
+  if (correctCount === n) return "🚩 정상 도착! 최고예요!";
+  const camp = CAMPS[correctCount / n];
+  return camp ? `⛺ ${camp} 도착! 계속 올라가 볼까요?` : "";
 }
 
 function showQuestion() {
   const item = QUESTIONS[current];
   $("q-num").textContent = `${current + 1}번 문제`;
   $("q-text").textContent = item.q;
+  safely(() => replay($("q-card"), "fade-in"));
   $("feedback").classList.add("hidden");
   $("next-btn").classList.add("hidden");
   const box = $("choices");
@@ -311,10 +380,13 @@ function answer(choice, btn) {
 
   const fb = $("feedback");
   fb.className = "feedback " + (correct ? "ok" : "no");
-  fb.innerHTML = (correct ? "⭕ 정답! 앞으로 달려요!<br>" : `❌ 아쉬워요! 정답: <b>${item.answer}</b><br>`) + item.tip;
-  moveRunner();
+  const correctCount = safely(() => moveClimber()) ?? records.filter(r => r.correct).length;
+  const milestone = correct ? milestoneText(correctCount) : "";
+  fb.innerHTML = (correct ? "⭕ 정답! 한 칸 위로 올라가요!<br>" : `❌ 아쉬워요! 이번엔 제자리예요. 정답: <b>${item.answer}</b><br>`)
+    + item.tip + (milestone ? `<span class="milestone">${milestone}</span>` : "");
+  safely(() => replay($("climber-body"), correct ? "cheer" : "slip"));
 
-  $("next-btn").textContent = current === QUESTIONS.length - 1 ? "결과 보기 🏁" : "다음 문제 →";
+  $("next-btn").textContent = current === QUESTIONS.length - 1 ? "결과 보기 🏔️" : "다음 문제로 올라가기 ⛰️";
   $("next-btn").classList.remove("hidden");
 }
 
@@ -325,11 +397,38 @@ function next() {
 }
 
 // 결과 저장: Supabase의 quiz_results 표에 저장하고, 교사 현황판에 나타나요.
+// 라이브러리는 게임과 따로 불러와요. 학교망에서 CDN이 막히거나 느려도 게임은 바로 시작돼요.
+const SUPABASE_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 let db = null;
-try {
-  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-} catch (e) {
-  console.error("Supabase 연결 준비 실패", e);
+let supabaseLoading = null;
+
+function loadSupabase() {
+  if (window.supabase) return Promise.resolve(window.supabase);
+  if (!supabaseLoading) {
+    supabaseLoading = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = SUPABASE_CDN;
+      s.async = true;
+      s.onload = () => (window.supabase ? resolve(window.supabase) : reject(new Error("라이브러리 없음")));
+      s.onerror = () => { supabaseLoading = null; reject(new Error("라이브러리를 불러오지 못함")); };
+      // 15초 안에 안 오면 실패로 보고 '다시 저장하기'를 보여 줘요
+      setTimeout(() => {
+        if (!window.supabase) { supabaseLoading = null; reject(new Error("불러오기 시간 초과")); }
+      }, 15000);
+      document.head.appendChild(s);
+    });
+  }
+  return supabaseLoading;
+}
+
+async function getDb() {
+  if (db) return db;
+  const lib = await loadSupabase();
+  // 학생 화면은 로그인이 필요 없으니 로그인 정보를 브라우저에 저장하지 않아요.
+  db = lib.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  return db;
 }
 let pendingRows = [];   // 저장에 실패했을 때 다시 보낼 기록
 
@@ -342,14 +441,18 @@ function setSaveStatus(type, text) {
 
 async function saveResults(rows) {
   pendingRows = rows;
-  if (!db) {
-    setSaveStatus("fail", "❌ 저장 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 페이지를 새로 고침해 주세요.");
+  setSaveStatus("saving", "⏳ 결과를 저장하는 중이에요...");
+  let client;
+  try {
+    client = await getDb();
+  } catch (e) {
+    console.error("Supabase 불러오기 실패", e);
+    setSaveStatus("fail", "❌ 저장 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 '다시 저장하기'를 눌러 주세요.");
     return;
   }
-  setSaveStatus("saving", "⏳ 결과를 저장하는 중이에요...");
   try {
     // .select()를 붙이지 않아요: 학생(anon)은 저장만 할 수 있고 조회는 못 하거든요.
-    const { error } = await db.from("quiz_results").insert(rows);
+    const { error } = await client.from("quiz_results").insert(rows);
     if (error) throw error;
     pendingRows = [];
     setSaveStatus("ok", `✅ 결과 ${rows.length}개가 선생님 현황판에 저장됐어요!`);
@@ -371,9 +474,9 @@ function finish() {
   const correctCount = records.filter(r => r.correct).length;
   $("score").textContent = `${correctCount} / ${QUESTIONS.length}`;
   $("result-msg").textContent =
-    correctCount === QUESTIONS.length ? `🏆 ${nickname}님, 완벽한 결승선 통과!` :
-    correctCount >= QUESTIONS.length * 0.7 ? `👏 ${nickname}님, 잘 달렸어요!` :
-    `💪 ${nickname}님, 해설을 보고 한 번 더 달려 볼까요?`;
+    correctCount === QUESTIONS.length ? `🚩 ${nickname}님, 정상 정복! 완벽해요!` :
+    correctCount >= QUESTIONS.length * 0.7 ? `👏 ${nickname}님, 정상이 코앞이에요! 고도 ${Math.round(SUMMIT_M * correctCount / QUESTIONS.length).toLocaleString()}m까지 올랐어요.` :
+    `💪 ${nickname}님, 고도 ${Math.round(SUMMIT_M * correctCount / QUESTIONS.length).toLocaleString()}m! 해설을 보고 다시 올라가 볼까요?`;
 
   $("result-table").innerHTML = records.map((r, i) => {
     const item = QUESTIONS.find(q => q.id === r.question_id);
@@ -386,19 +489,37 @@ function finish() {
 
 function start() {
   nickname = $("nickname").value.trim();
-  if (!nickname) { alert("번호나 닉네임을 입력해 주세요."); return; }
+  if (!nickname) {
+    $("start-msg").textContent = "번호나 닉네임을 먼저 입력해 주세요. ✍️";
+    $("nickname").focus();
+    return;
+  }
+  $("start-msg").textContent = "";
   current = 0;
   records = [];
-  moveRunner();
+  safely(() => moveClimber(false));
   show("game-screen");
   showQuestion();
 }
 
-$("start-btn").onclick = start;
+// 그림(산) 쪽에서 문제가 생겨도 퀴즈는 계속 진행되게 해요
+function safely(fn) {
+  try { return fn(); } catch (e) { console.error("산 그림 오류", e); }
+}
+
+// ① 버튼 연결을 가장 먼저 해요 (다른 코드에서 오류가 나도 출발 버튼은 동작)
+$("start-btn").addEventListener("click", start);
 $("nickname").addEventListener("keydown", e => { if (e.key === "Enter") start(); });
-$("next-btn").onclick = next;
-$("retry-btn").onclick = () => show("start-screen");
-$("save-retry-btn").onclick = () => { if (pendingRows.length) saveResults(pendingRows); };
+$("next-btn").addEventListener("click", next);
+$("retry-btn").addEventListener("click", () => show("start-screen"));
+$("save-retry-btn").addEventListener("click", () => { if (pendingRows.length) saveResults(pendingRows); });
+
+// ② 산 그리기
+safely(buildMountain);
+safely(() => moveClimber(false));
+
+// ③ 저장 라이브러리는 미리 조용히 불러 둬요 (실패해도 게임에는 영향 없음)
+loadSupabase().catch(() => {});
 </script>
 </body>
 </html>
