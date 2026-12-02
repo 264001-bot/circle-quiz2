@@ -33,20 +33,38 @@
   .btn-light { background: #e8eeec; color: #1f2d2b; margin-top: 10px; }
   .btn-light:hover { background: #dbe4e1; }
 
-  /* 달리기 트랙 */
-  .track {
-    position: relative; height: 64px; background: #e3ebe9; border-radius: 32px;
-    margin-bottom: 8px; overflow: hidden;
+  /* 산 오르기 */
+  .mountain-box {
+    border-radius: 16px; overflow: hidden; margin-bottom: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06); background: #e6f2f5;
   }
-  .track::after {
-    content: "🏁"; position: absolute; right: 12px; top: 50%;
-    transform: translateY(-50%); font-size: 28px;
+  .mountain-box svg { display: block; width: 100%; height: auto; }
+  .step-dot { fill: #ffffff; stroke: #4d7a6f; stroke-width: 2; transition: fill 0.4s ease; }
+  .step-dot.camp { stroke-width: 3; }
+  .step-dot.done { fill: #f2a93b; stroke: #c97d14; }
+  .camp-label { font-size: 12px; fill: #ffffff; font-weight: 700; paint-order: stroke; stroke: #3f6b66; stroke-width: 3px; }
+  .climber { transition: transform 0.9s cubic-bezier(.34,1.4,.55,1); }
+  .climber.no-anim { transition: none; }
+  .slip { animation: slip 0.55s ease; }
+  @keyframes slip {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-6px, 3px); }
+    40% { transform: translate(6px, 5px); }
+    60% { transform: translate(-4px, 2px); }
+    80% { transform: translate(3px, 1px); }
   }
-  .runner {
-    position: absolute; top: 50%; left: 8px; transform: translateY(-50%) scaleX(-1);
-    font-size: 40px; transition: left 0.6s ease;
+  .cheer { animation: cheer 0.6s ease; }
+  @keyframes cheer {
+    0%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-10px); }
   }
   .progress-text { text-align: right; color: #5b6b68; font-size: 14px; margin-bottom: 16px; }
+  .q-card.fade-in { animation: fadeIn 0.45s ease; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .milestone { display: block; margin-top: 6px; font-weight: 700; color: #8a5a12; }
 
   /* 문제 */
   .q-num { color: #e07b39; font-weight: 700; margin-bottom: 8px; }
@@ -90,9 +108,35 @@
 
   <!-- 게임 화면 -->
   <div id="game-screen" class="hidden">
-    <div class="track"><div class="runner" id="runner">🏃</div></div>
+    <div class="mountain-box">
+      <svg id="mountain" viewBox="0 0 600 280" role="img" aria-label="산 오르기 진행 상황">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#cfe8f1"/><stop offset="1" stop-color="#f1f8f6"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="280" fill="url(#sky)"/>
+        <circle cx="530" cy="52" r="22" fill="#ffd66b"/>
+        <g fill="#ffffff" opacity="0.9">
+          <ellipse cx="110" cy="58" rx="36" ry="11"/><ellipse cx="136" cy="50" rx="22" ry="10"/>
+          <ellipse cx="440" cy="92" rx="30" ry="9"/><ellipse cx="460" cy="85" rx="18" ry="8"/>
+        </g>
+        <polygon points="-10,262 120,140 240,262" fill="#b4cfc7"/>
+        <polygon points="370,262 495,125 610,230 610,262" fill="#b4cfc7"/>
+        <polygon points="40,262 300,30 560,262" fill="#6f9a8f"/>
+        <polygon points="300,30 340,30 560,262 480,262" fill="#5e887d" opacity="0.6"/>
+        <polygon points="300,30 252,73 270,67 285,80 300,68 316,82 331,66 348,73" fill="#ffffff"/>
+        <rect y="258" width="600" height="22" fill="#8fbf86"/>
+        <polyline id="trail" fill="none" stroke="#f6ecd2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 9"/>
+        <g id="steps"></g>
+        <text x="306" y="30" font-size="28" text-anchor="middle">🚩</text>
+        <g id="climber" class="climber">
+          <g id="climber-body"><text font-size="30" text-anchor="middle" y="-6">🧗</text></g>
+        </g>
+      </svg>
+    </div>
     <p class="progress-text" id="progress-text"></p>
-    <div class="card">
+    <div class="card q-card" id="q-card">
       <p class="q-num" id="q-num"></p>
       <p class="q-text" id="q-text"></p>
       <div class="choices" id="choices"></div>
